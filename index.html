@@ -80,8 +80,8 @@ select:focus, input:focus { border-color: #1D9E75; }
 .answer-table td { padding: 6px 4px; border: 1px solid #E1F5EE; vertical-align: middle; }
 .answer-table td:first-child { font-size: 14px; font-weight: 600; color: #085041; padding: 6px 8px; }
 .answer-table td:nth-child(2) { font-size: 13px; color: #0F6E56; padding: 6px 8px; }
-.status-group { display: flex; gap: 3px; justify-content: center; }
-.st { width: 36px; height: 36px; border-radius: 8px; border: 1px solid #9FE1CB; background: #F7FDFB; color: #085041; font-size: 17px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.status-group { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+.st { min-width: 44px; height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid #9FE1CB; background: #F7FDFB; color: #085041; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; white-space: nowrap; }
 .st:active { transform: scale(0.92); }
 .st.sel-maru  { border-color: #1D9E75; background: #E1F5EE; color: #1D9E75; }
 .st.sel-sankaku { border-color: #E8A020; background: #FFF6E0; color: #A05000; }
@@ -210,14 +210,14 @@ select:focus, input:focus { border-color: #1D9E75; }
     <div class="card" style="padding:1rem">
       <!-- 凡例 -->
       <div style="background:#F7FDFB;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:13px;color:#085041;line-height:1.8">
-        <div style="margin-bottom:6px"><strong>○</strong> ・・・ 提出</div>
-        <div style="margin-bottom:6px"><strong>△</strong> ・・・ 未提出</div>
-        <div style="margin-bottom:6px"><strong>×</strong> ・・・ 欠席</div>
-        <div><strong>/</strong> ・・・ 未確定（回答が分からない所は未確定でお願いします。）<br>※他の担当者が自分の回答に上書きできます。</div>
+        <div style="margin-bottom:6px"><strong>提出</strong> ・・・ 提出済み</div>
+        <div style="margin-bottom:6px"><strong>未提出</strong> ・・・ まだ提出されていない</div>
+          <div style="margin-bottom:6px"><strong>欠席</strong> ・・・ 欠席</div>
+          <div><strong>/</strong> ・・・ 未確定（回答が分からない所は未確定でお願いします。）<br>※他の担当者が自分の回答に上書きできます。</div>
       </div>
       <div class="answer-table-wrap">
         <table class="answer-table">
-          <thead><tr><th>提出者</th><th>担当者</th><th style="text-align:center">回答（○ △ × /）</th></tr></thead>
+          <thead><tr><th>提出者</th><th>担当者</th><th style="text-align:center">回答</th></tr></thead>
           <tbody id="answer-tbody"></tbody>
         </table>
       </div>
@@ -523,6 +523,9 @@ function syncToFirebase() {
     console.warn('⚠️  Firebase未接続のため同期できません');
   }
 }
+// ===== 表示ラベル（内部の保存値は ○ △ × / のまま） =====
+const STATUS_LABEL = { '○': '提出', '△': '未提出', '×': '欠席', '/': '/' };
+function statusLabel(v) { return STATUS_LABEL[v] || v; }
 
 // ===== データ =====
 let teamData = {
@@ -608,12 +611,12 @@ function goStep2() {
     let cellContent = '<div class="status-group">' +
         ['○','△','×','/'].map(v => {
           const cls = saved === v ? ' ' + selClass(v) : '';
-          return '<div class="st' + cls + '" data-row="' + i + '" data-val="' + v + '" onclick="selStatus(this)">' + v + '</div>';
+          return '<div class="st' + cls + '" data-row="' + i + '" data-val="' + v + '" onclick="selStatus(this)">' + statusLabel(v) + '</div>';
         }).join('') +
       '</div>';
     // 前回の回答がある場合は表示
     if (prevAnswer) {
-      cellContent += '<div style="font-size:12px;color:#999;margin-top:6px">前回：' + prevAnswer + '</div>';
+      cellContent += '<div style="font-size:12px;color:#999;margin-top:6px">前回：' + statusLabel(prevAnswer) + '</div>';
     }
     tr.innerHTML =
       '<td>' + m.name + '</td>' +
@@ -689,7 +692,7 @@ function buildDashboard() {
       html += '<tr><td>' + m.name + '</td><td style="font-size:13px;color:#0F6E56">' + m.to + '</td>';
       allDates.forEach(d => {
         const v = answers[team] && answers[team][d] && answers[team][d][m.name];
-        html += '<td>' + (v || '－') + '</td>';
+        html += '<td>' + (v ? statusLabel(v) : '－') + '</td>';
       });
       html += '</tr>';
     });
@@ -718,7 +721,7 @@ function exportExcel() {
       const row = [team, m.name, m.to];
       allDates.forEach(d => {
         const v = answers[team] && answers[team][d] && answers[team][d][m.name];
-        row.push(v || '');
+        row.push(v ? statusLabel(v) : '');
       });
       rows.push(row);
     });
