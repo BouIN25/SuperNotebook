@@ -327,6 +327,26 @@ const firebaseConfig = {
 
 let db = null;
 let isFirebaseEnabled = false;
+// ===== Firebaseキーのエスケープ（可逆） =====
+function encodeKey(k) {
+  return String(k).replace(/[%.#$\/\[\]]/g, c =>
+    '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
+}
+function decodeKey(k) {
+  return k.replace(/%(25|2E|23|24|2F|5B|5D)/g, (m, h) =>
+    String.fromCharCode(parseInt(h, 16)));
+}
+function mapKeys(obj, fn) {
+  if (Array.isArray(obj)) return obj.map(v => mapKeys(v, fn));
+  if (obj && typeof obj === 'object') {
+    const o = {};
+    for (const [k, v] of Object.entries(obj)) o[fn(k)] = mapKeys(v, fn);
+    return o;
+  }
+  return obj;
+}
+const encodeKeys = o => mapKeys(o, encodeKey);
+const decodeKeys = o => mapKeys(o, decodeKey);
 
 function initFirebase() {
   try {
@@ -374,11 +394,11 @@ function saveDataToFirebase() {
   }
   
   db.ref('data').set({
-    teamData: teamData,
+    teamData: encodeKeys(teamData),
     dates: dates,
-    answers: answers,
+    answers: encodeKeys(answers),
     lastUpdated: new Date().toISOString()
-  })
+})
   .then(() => {
     console.log('✅ Firebase保存成功');
   })
@@ -402,7 +422,9 @@ function saveDataToFirebase() {
 function saveDataToStorage() {
   try {
     localStorage.setItem('noteCheckData', JSON.stringify({
-      teamData, dates, answers
+      teamData: encodeKeys(teamData),
+      dates: dates,
+      answers: encodeKeys(answers)
     }));
     console.log('✅ ローカルストレージに保存しました');
   } catch (err) {
@@ -416,9 +438,9 @@ function loadAllData() {
       const data = snapshot.val();
       if (data && (data.teamData || data.dates || data.answers)) {
         // Firebaseにデータがある場合
-        teamData = data.teamData || teamData;
+        teamData = decodeKeys(data.teamData) || teamData;
         dates = data.dates || dates;
-        answers = data.answers || answers;
+        answers = decodeKeys(data.answers) || answers;
         console.log('✅ Firebaseからデータ読み込み完了');
       } else {
         // Firebaseが空の場合、ローカルストレージから読み込んで同期
@@ -450,9 +472,9 @@ function setupRealtimeListener() {
       const data = snapshot.val();
       if (data) {
         const updated = {
-          teamData: data.teamData,
+          teamData: decodeKeys(data.teamData),
           dates: data.dates,
-          answers: data.answers
+          answers: decodeKeys(data.answers)
         };
         // 他のユーザーからの変更を検出
         const hasChanges = JSON.stringify(teamData) !== JSON.stringify(updated.teamData) ||
@@ -508,9 +530,9 @@ function syncToFirebase() {
   // ローカルストレージのデータをFirebaseに同期
   if (isFirebaseEnabled && db) {
     db.ref('data').set({
-      teamData: teamData,
+      teamData: encodeKeys(teamData),
       dates: dates,
-      answers: answers,
+      answers: encodeKeys(answers),
       lastUpdated: new Date().toISOString()
     })
     .then(() => {
